@@ -1,0 +1,32 @@
+{
+  "name": "pyp-export",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node setup/test-orders.mjs",
+    "build": "vite build",
+    "dev": "vite",
+    "start": "vite preview --port 4173",
+    "portable": "node portable.mjs",
+    "check": "node setup/check.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/noto-sans-thai": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.4",
+    "write-excel-file": "^4.1.17"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "prettier": "^3.10.3",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "private": true
+}

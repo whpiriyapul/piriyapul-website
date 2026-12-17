@@ -1,0 +1,47 @@
+import { createClient } from "@supabase/supabase-js";
+const db = createClient(
+  "https://ckvilwzrrwwrmkeovoub.supabase.co",
+  "sb_publishable_ZsmBjfIiJRKHKgTeytY08A_nkQLyVv9",
+  {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  },
+);
+export const invite =
+  typeof __FILE_INVITE__ === "string"
+    ? __FILE_INVITE__
+    : location.hash.slice(1);
+export async function rpc(code, order) {
+  const { data, error } = await db
+    .rpc(order ? "pyp_book" : "pyp_list", {
+      invite,
+      sales_code: code,
+      ...order,
+    })
+    .abortSignal(AbortSignal.timeout(16000));
+  if (error) throw Error(error.message);
+  if (!data) throw Error("link");
+  return data;
+}
+export function watch(refresh) {
+  const ch = db
+    .channel("pyp")
+    .on(
+      "postgres_changes",
+      { event: "UPDATE", schema: "public", table: "pyp_signal" },
+      refresh,
+    )
+    .subscribe();
+  const timer = setInterval(() => {
+    if (!document.hidden) refresh();
+  }, 30000);
+  window.addEventListener("focus", refresh);
+  return () => {
+    db.removeChannel(ch);
+    clearInterval(timer);
+    window.removeEventListener("focus", refresh);
+  };
+}

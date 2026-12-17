@@ -1,0 +1,12 @@
+node_modules/
+dist/
+setup/invite.txt
+setup/index.html
+*.log
+*.local
+.env*
+.vercel/
+.netlify/
+share*
+
+setup/mobile.html
