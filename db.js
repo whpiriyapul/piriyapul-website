@@ -69,6 +69,11 @@ async function managerRpc(name, args) {
 }
 export const managerLogin = (password) =>
   managerRpc("pyp_manager_login", { invite, admin_password: password });
+export const setProductStock = (id, previous, stock, token) =>
+  managerRpc("pyp_manager_stock", {
+    invite, product_id: id, expected_stock: previous,
+    new_stock: stock, manager_token: token,
+  });
 export const managerLogout = (token) =>
   managerRpc("pyp_manager_logout", { manager_token: token }).catch(() => {});
 export const setProductActive = (id, enabled, token) =>

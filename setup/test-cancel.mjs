@@ -93,6 +93,25 @@ assert.equal(last.note,"ส่งพร้อมกัน")
 assert.deepEqual(last.line_notes,{B:"แยกกล่อง"})
 assert.equal(await book(),5)
 console.log("OK: notes, validation, duplicate, legacy clients")
-await db.close()
-
-
+await db.exec("reset role; update pyp.admin_guard set blocked_until=null,failures=0");
+for (const file of ["product-status","manager-session","manager-stock"]) {
+  await db.exec(fs.readFileSync("setup/"+file+".sql","utf8").replaceAll("INVITE_HASH",createHash("sha256").update("test").digest("hex")));
+}
+await db.exec("set role anon");
+const token=(await db.query("select public.pyp_manager_login('test','test-only') as s")).rows[0].s.token;
+const stock=async (old,n,t=token)=>(await db.query("select public.pyp_manager_stock('test','A',$1,$2,$3) as result",[old,n,t])).rows[0].result;
+const initialStock=await read();
+assert.equal(await stock(20,40,"bad"),"expired");
+assert.equal(await stock(20,-1),"invalid");
+assert.equal(await stock(20,9),"booked");
+assert.deepEqual(await read(),initialStock);
+assert.equal(await stock(20,40),"ok");
+assert.equal(await stock(20,25),"changed");
+assert.equal(await stock(40,10),"ok");
+const result=await read();
+assert.deepEqual(result.products[0],{...initialStock.products[0],stock:10});
+assert.deepEqual(result.orders,initialStock.orders);
+assert.equal(result.version,initialStock.version+2);
+await assert.rejects(book(),/stock/);
+console.log("OK: stock, booked limit, authorization, stale edits, orders");
+await db.close();

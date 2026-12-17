@@ -32,6 +32,7 @@ import {
   watch,
   cancelOrder,
   setProductActive,
+  setProductStock,
   managerLogin,
   managerLogout,
 } from "./db";
@@ -1204,6 +1205,57 @@ function ManagerLogin({ close, success }) {
     </Modal>
   );
 }
+function StockEditor({ original, product, token, close, expired, refresh, saved }) {
+  const [value, edit] = state(String(original.stock));
+  const [saving, wait] = state(false);
+  const [error, report] = state("");
+  const stock = Number(value);
+  const changed = product.stock !== original.stock;
+  const warning = changed
+    ? "สต็อกมีการเปลี่ยนแปลง กรุณาปิดแล้วเปิดแก้ไขใหม่"
+    : !/^[0-9]+$/.test(value) || stock > 2147483647
+      ? "กรอกจำนวนเต็มตั้งแต่ 0 ถึง 2,147,483,647 หีบ"
+      : stock < product.booked ? "สต็อกทั้งหมดต้องไม่น้อยกว่ายอดจอง" : "";
+  const disabled = saving || !!warning || stock === original.stock;
+  async function submit(e) {
+    e.preventDefault();
+    if (disabled) return;
+    wait(true);
+    report("");
+    try {
+      const result = await setProductStock(product.id, original.stock, stock, token);
+      if (result === "expired") return expired();
+      if (result === "ok") saved(stock);
+      else report("บันทึกไม่ได้ กรุณาตรวจสอบสต็อกและยอดจองล่าสุด");
+    } catch {
+      report("ตรวจสอบผลไม่ได้ กรุณาตรวจยอดล่าสุดก่อนลองใหม่");
+    } finally {
+      await refresh();
+      wait(false);
+    }
+  }
+  return (
+    <Modal title="แก้สต็อกทั้งหมด" close={() => !saving && close()}>
+      <form className="cancel-form" onSubmit={submit}>
+        <p><strong>{product.name}</strong><small>{product.id} · {product.pack}</small></p>
+        <p>ทั้งหมด {fmt(product.stock)} หีบ · จองแล้ว {fmt(product.booked)} หีบ</p>
+        <label>สต็อกทั้งหมดใหม่ (หีบ)
+          <input className="stock-input" type="text" inputMode="numeric" autoFocus
+            onFocus={(e) => e.target.select()} disabled={saving || changed}
+            value={value} onChange={(e) => { edit(e.target.value); report(""); }} />
+        </label>
+        <p aria-live="polite" className={warning ? "warn" : "approved"}>
+          {warning || "คงเหลือหลังบันทึก " + fmt(stock - product.booked) + " หีบ"}
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <div className="row">
+          <button type="button" disabled={saving} onClick={close}>ยกเลิก</button>
+          <button className="primary" disabled={disabled}>{saving ? "กำลังบันทึก…" : "บันทึกสต็อก"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 function ProductManager({ products, refresh, token, expired, logout }) {
   const [target, choose] = state(null),
     [busy, wait] = state(false),
@@ -1234,7 +1286,13 @@ function ProductManager({ products, refresh, token, expired, logout }) {
         <h1>จัดการสถานะสินค้า</h1>
         <button onClick={logout}>ออกจากระบบ</button>
       </div>
-      <small>เปิดหรือปิดรับจองรายสินค้า</small>
+      <small>แก้สต็อกทั้งหมดและเปิดหรือปิดรับจองรายสินค้า</small>
+      {target && <StockEditor original={target} product={products.find(p => p.id === target.id) || target}
+        token={token} expired={expired} refresh={refresh} close={() => choose(null)}
+        saved={(stock) => {
+          notify(target.name + " · บันทึกสต็อกทั้งหมด " + fmt(stock) + " หีบแล้ว");
+          choose(null);
+        }} />}
       {message && <p role="status">{message}</p>}
       <div className="receipts">
         {products.map((p) => (
@@ -1243,7 +1301,10 @@ function ProductManager({ products, refresh, token, expired, logout }) {
             <div>
               <strong>{p.name}</strong>
               <small>
-                {p.id} · {p.pack} · คงเหลือ {fmt(p.stock - p.booked)} หีบ
+                {p.id} · {p.pack}
+              </small>
+              <small>
+                ทั้งหมด {fmt(p.stock)} · จองแล้ว {fmt(p.booked)} · คงเหลือ {fmt(p.stock - p.booked)} หีบ
               </small>
             </div>
             <span
@@ -1251,6 +1312,8 @@ function ProductManager({ products, refresh, token, expired, logout }) {
             >
               {p.active === false ? "Inactive" : "Active"}
             </span>
+            <button className="outline" disabled={busy} aria-label={"แก้สต็อกทั้งหมด " + p.name}
+              onClick={() => { notify(""); choose(p); }}>แก้สต็อกทั้งหมด</button>
             <button
               className="outline"
               role="switch"

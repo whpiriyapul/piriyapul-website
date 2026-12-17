@@ -1184,6 +1184,13 @@ dialog.review {
 .inactive-badge { color:#64746b;background:#edf0ed;padding:4px 8px;border-radius:8px;font-size:14px; }
 @media(max-width:600px){.manage-row{gap:7px;flex-wrap:wrap}.manage-row button{font-size:14px;padding:5px 8px}}
 
+@media(max-width:760px){
+  .manage-row { flex-wrap:wrap; gap:8px; }
+  .manage-row > div { flex:1 1 calc(100% - 52px); }
+  .manage-row > span { margin-right:auto; }
+  .manage-row button { font-size:14px; padding:5px 8px; }
+}
+.cancel-form .stock-input,
 .cancel-form input[type="password"] {
   display: block;
   width: 100%;
@@ -1196,6 +1203,7 @@ dialog.review {
   color: #102d24;
   font-size: 16px;
 }
+.cancel-form .stock-input:focus,
 .cancel-form input[type="password"]:focus {
   outline: 2px solid #087249;
   outline-offset: 2px;
