@@ -1,3 +1,4 @@
+import { ChevronRight, Trash2 } from "lucide-react";
 import logo from "./piriyapul.png";
 const images = import.meta.glob("./img/*.png", {
   eager: true,
@@ -24,7 +25,7 @@ import {
   LogOut,
   PackageOpen,
 } from "lucide-react";
-import { rpc, invite, watch } from "./db";
+import { rpc, invite, watch, cancelOrder } from "./db";
 import "@fontsource/noto-sans-thai/400.css";
 import "@fontsource/noto-sans-thai/600.css";
 import "@fontsource/noto-sans-thai/700.css";
@@ -33,6 +34,13 @@ const fmt = (n) => n.toLocaleString("en-US"),
   baht = (n) => "฿" + fmt(n),
   date = (s) => s.split("-").reverse().join("/"),
   sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
+const thaiDate = (s) =>
+  new Date(s).toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" });
+const thaiClock = (s) =>
+  new Date(s).toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Bangkok",
+    hour12: false,
+  });
 const time = (s) =>
   new Date(s).toLocaleString("en-GB", {
     timeZone: "Asia/Bangkok",
@@ -82,18 +90,19 @@ function App() {
     [error, err] = state(""),
     [busy, setBusy] = state(false),
     [view, go] = state(""),
-    [summary, tab] = state(false),
+    [page, tab] = state(0),
     [filter, brandFilter] = state(""),
     [q, search] = state(""),
     [cart, set] = state({}),
     [sort, reverse] = state(false),
     [pending, hold] = state(null);
   const [focused, focus] = state(null);
+  const summary = page === 1;
   const key = "pyp:" + invite + ":" + code;
   const refresh = async () => {
     try {
       let data = await rpc(code);
-      setInfo((old) => (old?.orders.length > data.orders.length ? old : data));
+      setInfo((old) => (old?.version > data.version ? old : data));
       err("");
     } catch (e) {
       err(
@@ -212,13 +221,13 @@ function App() {
       go("ok" + seq);
       await refresh();
     } catch (e) {
-      if (["stock", "invalid"].includes(e.message)) {
+      if (["stock", "invalid", "cancelled"].includes(e.message)) {
         try {
           localStorage.removeItem(key);
         } catch {}
         hold(null);
         await refresh();
-        go("stock");
+        go(e.message === "cancelled" ? "cancelled" : "stock");
       } else err("ยังตรวจสอบผลไม่ได้ กดยืนยันซ้ำด้วยเลขคำขอเดิมได้โดยไม่จองซ้ำ");
     } finally {
       setBusy(false);
@@ -295,12 +304,12 @@ function App() {
         <div className="wrap">
           {brand}
           <nav>
-            {["จองสินค้า", "สรุปการจอง"].map((name, i) => (
+            {["จองสินค้า", "สรุปการจอง", "รายการจอง"].map((name, i) => (
               <button
                 key={name}
-                className={summary === !!i ? "active" : ""}
+                className={page === i ? "active" : ""}
                 onClick={() => {
-                  tab(!!i);
+                  tab(i);
                   search("");
                   brandFilter("");
                   window.scrollTo(0, 0);
@@ -318,218 +327,239 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        <div className="row title">
-          <div>
-            <h1>{summary ? "สรุปการจอง" : "จองสินค้า"}</h1>
-            <small>ราคาต่อหีบรวม VAT · อายุคงเหลือ ณ {date(today())}</small>
-          </div>
-          {summary && (
-            <div className="tools">
-              <button className="primary" onClick={() => history()}>
-                <History />
-                ลำดับการจอง
-              </button>
-              <button
-                className="outline"
-                disabled={!rows.length}
-                onClick={excel}
-              >
-                <Download />
-                ส่งออก Excel
-              </button>
-            </div>
-          )}
-          <div className="filters">
-            <div className="field">
-              <Search />
-              <input
-                type="search"
-                placeholder="ค้นหาชื่อหรือรหัสสินค้า"
-                value={q}
-                onChange={(e) => search(e.target.value)}
-              />
-            </div>
-            {["", "LUX", "Vaseline"].map((f) => (
-              <button
-                key={f}
-                onClick={() => brandFilter(f)}
-                className={filter === f ? "primary" : "outline"}
-              >
-                {f || "ทั้งหมด 19"}
-              </button>
-            ))}
-          </div>
-        </div>
-        {error && (
-          <button className="warn" onClick={refresh}>
-            {error} · โหลดใหม่
-          </button>
-        )}
-        {!rows.length ? (
-          <center>
-            <PackageOpen />
-            <p>ไม่พบสินค้า</p>
-            <button
-              onClick={() => {
-                search("");
-                brandFilter("");
-              }}
-            >
-              ล้างตัวกรอง
-            </button>
-          </center>
-        ) : summary ? (
-          <div className="sheet">
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    "สินค้า",
-                    "หมดอายุเร็วสุด",
-                    "บาท/หีบ",
-                    "สต็อก",
-                    ...codes,
-                    "จองรวม",
-                    "คงเหลือ",
-                    "มูลค่า (บาท)",
-                  ].map((c) => (
-                    <th key={c} className={c === code ? "me" : ""}>
-                      {codes.includes(c) && (
-                        <small>
-                          ฝ่ายขาย
-                          <br />
-                        </small>
-                      )}
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((p, i) => (
-                  <tr key={p.id}>
-                    <td>
-                      <button className="product" onClick={() => history(p)}>
-                        {picture(p)}
-                        <span>
-                          {p.name}
-                          <small>
-                            {p.id} · <Clock3 size={13} /> ดูลำดับ
-                          </small>
-                        </span>
-                      </button>
-                    </td>
-                    <td>
-                      <button className="expiry" onClick={() => go(p)}>
-                        {body[i][3]}
-                        <small>{p.lots.length ? age(p.lots[0][1]) : ""}</small>
-                      </button>
-                    </td>
-                    {body[i].slice(5).map((v, j) => (
-                      <td key={j} className={codes[j - 2] === code ? "me" : ""}>
-                        <span
-                          className={
-                            j === codes.length + 3 && v <= 20 ? "warn" : ""
-                          }
-                        >
-                          {fmt(v)}
-                        </span>
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td>{totals[1]}</td>
-                  <td></td>
-                  <td></td>
-                  {totals.slice(6).map((v, i) => (
-                    <td key={i}>{fmt(v)}</td>
-                  ))}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+        {page === 2 ? (
+          <OrderList
+            orders={orders}
+            products={products}
+            refresh={refresh}
+            error={error}
+          />
         ) : (
-          <section>
-            {rows.map((p) => {
-              const n = cart[p.id] || 0,
-                s = p.lots[0]?.[1];
-              return (
-                <article key={p.id} className={n ? "chosen" : ""}>
-                  <div className={"photo c" + (products.indexOf(p) % 5)}>
-                    {picture(p)}
-                    {left(p) <= 20 && (
-                      <b className="warn">{left(p) ? "เหลือน้อย" : "จองเต็ม"}</b>
-                    )}
-                  </div>
-                  <div className="desc">
-                    <h3>{p.name}</h3>
-                    <small>
-                      {p.pack}　|　{p.id}
-                    </small>
-                    <strong className="price">
-                      {baht(p.price)} <small>/ หีบ</small>
-                    </strong>
-                    <button className="lot" onClick={() => go(p)}>
-                      <CalendarDays />
-                      <span>
-                        <small>
-                          {s ? "หมดอายุเร็วสุด " + date(s) : "วันหมดอายุ"}
-                        </small>
-                        {s ? age(s) : "ไม่มีข้อมูล"}
-                      </span>
-                      <ChevronDown size={16} />
-                    </button>
-                  </div>
-                  <div className="stock">
-                    {["ทั้งหมด", "จองแล้ว", "คงเหลือ"].map((t, i) => (
-                      <div key={t}>
-                        <small>{t}</small>
-                        {fmt([p.stock, p.booked, left(p)][i])}
-                      </div>
+          <>
+            <div className="row title">
+              <div>
+                <h1>{summary ? "สรุปการจอง" : "จองสินค้า"}</h1>
+                <small>ราคาต่อหีบรวม VAT · อายุคงเหลือ ณ {date(today())}</small>
+              </div>
+              {summary && (
+                <div className="tools">
+                  <button className="primary" onClick={() => history()}>
+                    <History />
+                    ลำดับการจอง
+                  </button>
+                  <button
+                    className="outline"
+                    disabled={!rows.length}
+                    onClick={excel}
+                  >
+                    <Download />
+                    ส่งออก Excel
+                  </button>
+                </div>
+              )}
+              <div className="filters">
+                <div className="field">
+                  <Search />
+                  <input
+                    type="search"
+                    placeholder="ค้นหาชื่อหรือรหัสสินค้า"
+                    value={q}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </div>
+                {["", "LUX", "Vaseline"].map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => brandFilter(f)}
+                    className={filter === f ? "primary" : "outline"}
+                  >
+                    {f || "ทั้งหมด 19"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {error && (
+              <button className="warn" onClick={refresh}>
+                {error} · โหลดใหม่
+              </button>
+            )}
+            {!rows.length ? (
+              <center>
+                <PackageOpen />
+                <p>ไม่พบสินค้า</p>
+                <button
+                  onClick={() => {
+                    search("");
+                    brandFilter("");
+                  }}
+                >
+                  ล้างตัวกรอง
+                </button>
+              </center>
+            ) : summary ? (
+              <div className="sheet">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "สินค้า",
+                        "หมดอายุเร็วสุด",
+                        "บาท/หีบ",
+                        "สต็อก",
+                        ...codes,
+                        "จองรวม",
+                        "คงเหลือ",
+                        "มูลค่า (บาท)",
+                      ].map((c) => (
+                        <th key={c} className={c === code ? "me" : ""}>
+                          {codes.includes(c) && (
+                            <small>
+                              ฝ่ายขาย
+                              <br />
+                            </small>
+                          )}
+                          {c}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((p, i) => (
+                      <tr key={p.id}>
+                        <td>
+                          <button
+                            className="product"
+                            onClick={() => history(p)}
+                          >
+                            {picture(p)}
+                            <span>
+                              {p.name}
+                              <small>
+                                {p.id} · <Clock3 size={13} /> ดูลำดับ
+                              </small>
+                            </span>
+                          </button>
+                        </td>
+                        <td>
+                          <button className="expiry" onClick={() => go(p)}>
+                            {body[i][3]}
+                            <small>
+                              {p.lots.length ? age(p.lots[0][1]) : ""}
+                            </small>
+                          </button>
+                        </td>
+                        {body[i].slice(5).map((v, j) => (
+                          <td
+                            key={j}
+                            className={codes[j - 2] === code ? "me" : ""}
+                          >
+                            <span
+                              className={
+                                j === codes.length + 3 && v <= 20 ? "warn" : ""
+                              }
+                            >
+                              {fmt(v)}
+                            </span>
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </div>
-                  <div className="step">
-                    <button
-                      aria-label={"ลด " + p.name}
-                      disabled={!n || !!pending}
-                      onClick={() => update(p, n - 1)}
-                    >
-                      <Minus />
-                    </button>
-                    <input
-                      aria-label={"จำนวน " + p.name}
-                      inputMode="numeric"
-                      disabled={!!pending || (!left(p) && !n)}
-                      value={n || ""}
-                      placeholder="0"
-                      onChange={(e) => {
-                        if (/^\d{0,5}$/.test(e.target.value))
-                          update(p, e.target.value);
-                      }}
-                    />
-                    <button
-                      aria-label={"เพิ่ม " + p.name}
-                      disabled={n >= left(p) || !!pending}
-                      onClick={() => update(p, n + 1)}
-                    >
-                      <Plus />
-                    </button>
-                  </div>
-                  <div className={n > left(p) ? "line warn" : "line"}>
-                    {n > left(p)
-                      ? "เกินสต็อก เหลือ " + fmt(left(p)) + " หีบ"
-                      : "รวม " + baht(n * p.price)}
-                  </div>
-                </article>
-              );
-            })}
-          </section>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td>{totals[1]}</td>
+                      <td></td>
+                      <td></td>
+                      {totals.slice(6).map((v, i) => (
+                        <td key={i}>{fmt(v)}</td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            ) : (
+              <section>
+                {rows.map((p) => {
+                  const n = cart[p.id] || 0,
+                    s = p.lots[0]?.[1];
+                  return (
+                    <article key={p.id} className={n ? "chosen" : ""}>
+                      <div className={"photo c" + (products.indexOf(p) % 5)}>
+                        {picture(p)}
+                        {left(p) <= 20 && (
+                          <b className="warn">
+                            {left(p) ? "เหลือน้อย" : "จองเต็ม"}
+                          </b>
+                        )}
+                      </div>
+                      <div className="desc">
+                        <h3>{p.name}</h3>
+                        <small>
+                          {p.pack}　|　{p.id}
+                        </small>
+                        <strong className="price">
+                          {baht(p.price)} <small>/ หีบ</small>
+                        </strong>
+                        <button className="lot" onClick={() => go(p)}>
+                          <CalendarDays />
+                          <span>
+                            <small>
+                              {s ? "หมดอายุเร็วสุด " + date(s) : "วันหมดอายุ"}
+                            </small>
+                            {s ? age(s) : "ไม่มีข้อมูล"}
+                          </span>
+                          <ChevronDown size={16} />
+                        </button>
+                      </div>
+                      <div className="stock">
+                        {["ทั้งหมด", "จองแล้ว", "คงเหลือ"].map((t, i) => (
+                          <div key={t}>
+                            <small>{t}</small>
+                            {fmt([p.stock, p.booked, left(p)][i])}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="step">
+                        <button
+                          aria-label={"ลด " + p.name}
+                          disabled={!n || !!pending}
+                          onClick={() => update(p, n - 1)}
+                        >
+                          <Minus />
+                        </button>
+                        <input
+                          aria-label={"จำนวน " + p.name}
+                          inputMode="numeric"
+                          disabled={!!pending || (!left(p) && !n)}
+                          value={n || ""}
+                          placeholder="0"
+                          onChange={(e) => {
+                            if (/^\d{0,5}$/.test(e.target.value))
+                              update(p, e.target.value);
+                          }}
+                        />
+                        <button
+                          aria-label={"เพิ่ม " + p.name}
+                          disabled={n >= left(p) || !!pending}
+                          onClick={() => update(p, n + 1)}
+                        >
+                          <Plus />
+                        </button>
+                      </div>
+                      <div className={n > left(p) ? "line warn" : "line"}>
+                        {n > left(p)
+                          ? "เกินสต็อก เหลือ " + fmt(left(p)) + " หีบ"
+                          : "รวม " + baht(n * p.price)}
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            )}
+          </>
         )}
       </main>
-      {!summary && (
+      {page === 0 && (
         <footer>
           <div className="wrap">
             <div>
@@ -598,6 +628,11 @@ function App() {
           </div>
         </Modal>
       )}
+      {view === "cancelled" && (
+        <Modal title="ใบจองนี้ถูกยกเลิกแล้ว" close={close}>
+          <p>คำขอเดิมถูกยกเลิกแล้ว ระบบไม่ได้จองซ้ำ</p>
+        </Modal>
+      )}
       {view === "stock" && (
         <Modal title="จำนวนคงเหลือเปลี่ยนไป" close={close}>
           <p>ยังไม่มีการจอง กรุณาตรวจสอบจำนวนอีกครั้ง</p>
@@ -634,7 +669,7 @@ function App() {
         <Modal title={"ฝ่ายขาย " + code} close={close}>
           <button
             onClick={() => {
-              tab(true);
+              tab(1);
               history();
             }}
           >
@@ -655,7 +690,7 @@ function App() {
           <button
             className="primary"
             onClick={() => {
-              tab(true);
+              tab(1);
               history();
               reverse(true);
             }}
@@ -702,3 +737,260 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
+
+const orderId = (n) => "#" + String(n).padStart(3, "0");
+function OrderList({ orders, products, refresh, error }) {
+  const [target, ask] = state(null);
+  const [query, find] = state(""),
+    [latest, sort] = state(true),
+    [id, select] = state(null),
+    [note, message] = state("");
+  const rows = orders.filter(
+    (o) =>
+      o.sales.includes(query.trim()) || orderId(o.seq).includes(query.trim()),
+  );
+  if (latest) rows.reverse();
+  const current = rows.find((o) => o.seq === id);
+  const count = (o) => sum(Object.values(o.items), (n) => n);
+  const [mobile, resize] = state(
+    () => matchMedia("(max-width: 1050px)").matches,
+  );
+  useEffect(() => {
+    const media = matchMedia("(max-width: 1050px)");
+    const change = () => resize(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  const close = () => select(null);
+  const details = current && (
+    <>
+      <div className="row">
+        <strong>ฝ่ายขาย {current.sales}</strong>
+        <span className="approved">
+          <CheckCircle2 />
+          ยืนยันแล้ว
+        </span>
+      </div>
+      <small>{time(current.placed)} น. · เวลาไทย</small>
+      <ol tabIndex={0} aria-label="สินค้าในใบจอง">
+        {products
+          .filter((p) => current.items[p.id])
+          .map((p, i) => (
+            <li key={p.id}>
+              <span className="item-number">{i + 1}</span>
+              {picture(p)}
+              <div>
+                {p.name}
+                <small>
+                  {fmt(current.items[p.id])} หีบ × {baht(p.price)}
+                </small>
+              </div>
+              <b>{baht(current.items[p.id] * p.price)}</b>
+            </li>
+          ))}
+      </ol>
+      <div className="row order-value">
+        <strong>รวม {fmt(count(current))} หีบ</strong>
+        <b>
+          {baht(total(products, current.items))}
+          <small>รวม VAT</small>
+        </b>
+      </div>
+      <button className="danger" onClick={() => ask(current)}>
+        <Trash2 size={17} />
+        ลบใบจอง · เฉพาะผู้ดูแล
+      </button>
+    </>
+  );
+  return (
+    <div className="orders">
+      {target && (
+        <CancelDialog
+          order={target}
+          amount={total(products, target.items)}
+          count={count(target)}
+          close={() => ask(null)}
+          done={async (result) => {
+            message(
+              result === "ok"
+                ? "ยกเลิกใบจอง " + orderId(target.seq) + " และคืนสต็อกแล้ว"
+                : "ใบจองนี้ถูกยกเลิกไปแล้ว",
+            );
+            ask(null);
+            close();
+            await refresh();
+          }}
+        />
+      )}
+      <h1>รายการจอง</h1>
+      <small>เวลาไทย · {fmt(rows.length)} ใบจอง</small>
+      <div className="tools">
+        <div className="field">
+          <Search />
+          <input
+            type="search"
+            placeholder="ค้นหาเลขที่ใบจองหรือรหัสฝ่ายขาย"
+            value={query}
+            onChange={(e) => {
+              find(e.target.value);
+              close();
+            }}
+          />
+        </div>
+        <select
+          aria-label="เรียงรายการ"
+          value={latest ? "desc" : "asc"}
+          onChange={(e) => sort(e.target.value === "desc")}
+        >
+          <option value="desc">ล่าสุดก่อน</option>
+          <option value="asc">เก่าสุดก่อน</option>
+        </select>
+      </div>
+      {error && (
+        <button className="warn" onClick={refresh}>
+          {error} · โหลดใหม่
+        </button>
+      )}
+      {note && <p role="status">{note}</p>}
+      <div className={current && !mobile ? "split" : ""}>
+        <div className="receipts">
+          <div className="receipt labels">
+            {["เลขที่", "วันและเวลา", "ฝ่ายขาย", "รายการ", "หีบ", "มูลค่า (บาท)"].map(
+              (t) => (
+                <span key={t}>{t}</span>
+              ),
+            )}
+          </div>
+          {!rows.length && (
+            <p>{orders.length ? "ไม่พบใบจองที่ค้นหา" : "ยังไม่มีรายการจอง"}</p>
+          )}
+          {rows.map((o) => (
+            <button
+              key={o.seq}
+              className="receipt"
+              aria-pressed={o.seq === id}
+              onClick={() => {
+                message("");
+                select(o.seq);
+              }}
+            >
+              <b>{orderId(o.seq)}</b>
+              <span>
+                {thaiClock(o.placed)}
+                <small>{thaiDate(o.placed)}</small>
+              </span>
+              <b>
+                <em>ฝ่ายขาย </em>
+                {o.sales}
+              </b>
+              <span>
+                {Object.keys(o.items).length}
+                <em> รายการ</em>
+              </span>
+              <span>
+                {fmt(count(o))}
+                <em> หีบ</em>
+              </span>
+              <b>
+                <em>฿</em>
+                {fmt(total(products, o.items))}
+              </b>
+              <ChevronRight />
+            </button>
+          ))}
+        </div>
+        {current &&
+          (mobile ? (
+            <Modal
+              className="order-detail"
+              title={"ใบจอง " + orderId(id)}
+              close={close}
+            >
+              {details}
+            </Modal>
+          ) : (
+            <aside className="order-detail">
+              <div className="row">
+                <h2>ใบจอง {orderId(id)}</h2>
+                <button aria-label="ปิดรายละเอียด" onClick={close}>
+                  <X />
+                </button>
+              </div>
+              {details}
+            </aside>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+function CancelDialog({ order, amount, count, close, done }) {
+  const [saving, wait] = state(false),
+    [problem, alertUser] = state("");
+  const field = useRef();
+  async function submit(e) {
+    e.preventDefault();
+    if (saving || !field.current.value) return;
+    wait(true);
+    alertUser("");
+    const password = field.current.value;
+    field.current.value = "";
+    try {
+      const result = await cancelOrder(order.seq, password);
+      if (result === "ok" || result === "missing") {
+        await done(result);
+        return;
+      }
+      alertUser(
+        result === "locked"
+          ? "พักการลบชั่วคราว กรุณาลองใหม่ใน 5 นาที"
+          : "รหัสผู้ดูแลไม่ถูกต้อง",
+      );
+    } catch {
+      alertUser("ยังตรวจสอบผลไม่ได้ กรุณาปิดแล้วตรวจรายการก่อนลองใหม่");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <Modal
+      title={"ลบใบจอง " + orderId(order.seq) + "?"}
+      close={() => {
+        if (!saving) close();
+      }}
+    >
+      <p>
+        <b>ฝ่ายขาย {order.sales}</b> · {time(order.placed)} น.
+      </p>
+      <h3 className="row">
+        รวม {fmt(count)} หีบ <strong>{baht(amount)}</strong>
+      </h3>
+      <p>
+        ยกเลิกทั้งใบและคืนสต็อกทุกสินค้า ยอดนี้จะถูกนำออกจากหน้าสรุป
+        ระบบเก็บประวัติการยกเลิกไว้ในฐานข้อมูล
+      </p>
+      <form className="cancel-form" onSubmit={submit} autoComplete="off">
+        <label htmlFor="admin-pass">รหัสผู้ดูแล</label>
+        <input
+          id="admin-pass"
+          className="field"
+          type="password"
+          ref={field}
+          required
+          disabled={saving}
+          autoComplete="off"
+          maxLength={72}
+        />
+        {problem && <p role="alert">{problem}</p>}
+        <div className="row">
+          <button type="button" disabled={saving} onClick={close}>
+            ย้อนกลับ
+          </button>
+          <button type="submit" className="confirm-delete" disabled={saving}>
+            {saving ? "กำลังตรวจสอบ…" : "ยืนยันการลบ"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

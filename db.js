@@ -45,3 +45,10 @@ export function watch(refresh) {
     window.removeEventListener("focus", refresh);
   };
 }
+export async function cancelOrder(seq, password) {
+  const { data, error } = await db
+    .rpc("pyp_cancel", { invite, order_no: seq, admin_password: password })
+    .abortSignal(AbortSignal.timeout(20000));
+  if (error) throw Error("cancel-failed");
+  return data;
+}
