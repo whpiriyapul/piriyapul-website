@@ -710,3 +710,73 @@ form small {
     font-size: 14px;
   }
 }
+
+dialog.review[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: min(92dvh, 850px);
+  overflow: hidden;
+}
+.review h2 {
+  font-size: clamp(17px, 5vw, 23px);
+}
+.review .row {
+  margin: 0;
+}
+.review ol {
+  margin: 8px 0 0;
+  padding: 0 6px 0 0;
+  border-block: 1px solid var(--line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.review li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 0;
+}
+.review li + li {
+  border-top: 1px solid #edf2ed;
+}
+.item-number {
+  color: var(--green);
+  background: #eaf5e6;
+  border-radius: 8px;
+  width: 26px;
+  line-height: 26px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 14px;
+}
+.review-total h3 {
+  margin: 12px 0 6px;
+  color: var(--green);
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.review-total p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+.review-total > .row:last-child {
+  margin-top: 8px;
+}
+.review-total button:first-child {
+  border: 1px solid var(--line);
+}
+@media (max-height: 500px) {
+  dialog.review[open] {
+    max-height: 98dvh;
+    padding: 6px 14px;
+  }
+  .review-total h3,
+  .review-total > .row:last-child,
+  .review ol {
+    margin-top: 2px;
+  }
+  .review-total > small {
+    font-size: 12px;
+  }
+}

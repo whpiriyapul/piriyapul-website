@@ -52,13 +52,14 @@ const picture = (p) => (
   <img alt={p.name} src={images["./img/" + p.id + ".png"]} />
 );
 const total = (a, c) => sum(a, (p) => (c[p.id] || 0) * p.price);
-function Modal({ children, close, title }) {
+function Modal({ children, close, title, className }) {
   const ref = useRef();
   useEffect(() => {
     ref.current.showModal();
   }, []);
   return (
     <dialog
+      className={className}
       ref={ref}
       onCancel={(e) => {
         e.preventDefault();
@@ -551,38 +552,49 @@ function App() {
         </footer>
       )}
       {view === "review" && (
-        <Modal title={"ตรวจสอบการจอง · " + code} close={close}>
-          {selected.map((p) => (
-            <p key={p.id} className="row">
-              <span>
-                {p.name}
-                <small>
-                  {fmt(cart[p.id])} หีบ × {baht(p.price)}
-                </small>
-                {cart[p.id] > left(p) && (
-                  <small className="warn">เหลือ {fmt(left(p))} หีบ</small>
-                )}
-              </span>
-              <b>{baht(cart[p.id] * p.price)}</b>
-            </p>
-          ))}
-          <h3 className="row">
-            รวม {fmt(count)} หีบ <b>{baht(amount)}</b>
-          </h3>
-          <small>ระบบจัดลำดับเมื่อยืนยันสำเร็จตามเวลาไทย</small>
-          {pending && !busy && <p>กดยืนยันเพื่อตรวจผลคำขอเดิม ระบบจะไม่จองซ้ำ</p>}
-          {error && <p className="warn">{error}</p>}
-          <div className="row">
-            <button disabled={busy} onClick={close}>
-              {pending ? "ปิด" : "แก้ไข"}
-            </button>
-            <button
-              className="primary"
-              disabled={busy || (over && !pending)}
-              onClick={confirm}
-            >
-              {busy ? "กำลังบันทึก…" : "ยืนยันการจอง"}
-            </button>
+        <Modal
+          className="review"
+          title={"ตรวจสอบการจอง · " + code}
+          close={close}
+        >
+          <ol tabIndex={0} aria-label="รายการสินค้าที่จอง">
+            {selected.map((p, index) => (
+              <li key={p.id}>
+                <span className="item-number" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span>
+                  {p.name}
+                  <small>
+                    {fmt(cart[p.id])} หีบ × {baht(p.price)}
+                  </small>
+                  {cart[p.id] > left(p) && (
+                    <small className="warn">เหลือ {fmt(left(p))} หีบ</small>
+                  )}
+                </span>
+                <b>{baht(cart[p.id] * p.price)}</b>
+              </li>
+            ))}
+          </ol>
+          <div className="review-total">
+            <h3 className="row">
+              รวม {fmt(count)} หีบ <b>{baht(amount)}</b>
+            </h3>
+            <small>ระบบจัดลำดับเมื่อยืนยันสำเร็จตามเวลาไทย</small>
+            {pending && !busy && <p>กดยืนยันเพื่อตรวจผลคำขอเดิม ระบบจะไม่จองซ้ำ</p>}
+            {error && <p className="warn">{error}</p>}
+            <div className="row">
+              <button disabled={busy} onClick={close}>
+                {pending ? "ปิด" : "แก้ไข"}
+              </button>
+              <button
+                className="primary"
+                disabled={busy || (over && !pending)}
+                onClick={confirm}
+              >
+                {busy ? "กำลังบันทึก…" : "ยืนยันการจอง"}
+              </button>
+            </div>
           </div>
         </Modal>
       )}
