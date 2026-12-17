@@ -1,5 +1,4 @@
 node_modules/
-dist/
 setup/invite.txt
 setup/index.html
 *.log
@@ -10,3 +9,5 @@ setup/index.html
 share*
 
 setup/mobile.html
+setup/catalog.json
+setup/install.sql
