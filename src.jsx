@@ -1,3 +1,4 @@
+import logo from "./piriyapul.png";
 const images = import.meta.glob("./img/*.png", {
   eager: true,
   query: "?url",
@@ -6,7 +7,6 @@ const images = import.meta.glob("./img/*.png", {
 import React, { useState as state, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Box,
   Search,
   UserRound,
   History,
@@ -44,8 +44,8 @@ const days = (s) =>
 const age = (s) => (days(s) < 0 ? "หมดอายุแล้ว" : "เหลือ " + fmt(days(s)) + " วัน");
 const brand = (
   <strong className="brand">
-    <Box size={32} strokeWidth={1.8} />
-    PYP Export
+    <img src={logo} alt="พิริยพูล" />
+    Piriyapul Export
   </strong>
 );
 const picture = (p) => (

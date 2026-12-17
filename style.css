@@ -75,8 +75,21 @@ header .wrap {
   letter-spacing: -1px;
   white-space: nowrap;
 }
-.brand svg {
-  width: 34px;
+.brand img {
+  width: 44px;
+  height: auto;
+  mix-blend-mode: normal;
+}
+.welcome .brand {
+  flex-direction: column;
+  gap: 2px;
+}
+.welcome .brand img {
+  width: clamp(84px, 14dvh, 116px);
+}
+.welcome h1,
+.welcome form > p {
+  text-align: center;
 }
 .user,
 .outline,
@@ -487,8 +500,8 @@ form small {
   color: #ac3300;
 }
 .hero {
-  margin: 20px 0;
-  height: 172px;
+  margin: 12px 0;
+  height: clamp(90px, 17dvh, 150px);
   background: linear-gradient(120deg, #ffebee, #e0ede6, #d6e9fe);
   padding: 14px 12%;
 }
@@ -558,8 +571,8 @@ form small {
     gap: 5px;
     font-size: 19px;
   }
-  .brand svg {
-    width: 26px;
+  .brand img {
+    width: 34px;
   }
   .user {
     gap: 4px;
@@ -778,5 +791,18 @@ dialog.review[open] {
   }
   .review-total > small {
     font-size: 12px;
+  }
+}
+@media (max-width: 400px) {
+  header .brand {
+    font-size: 16px;
+    letter-spacing: -0.6px;
+  }
+  header .user {
+    padding-inline: 5px;
+    gap: 2px;
+  }
+  header .user svg:first-child {
+    display: none;
   }
 }
