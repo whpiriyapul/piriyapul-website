@@ -202,10 +202,12 @@ function App() {
       </main>
     );
   const { products, orders } = info;
-  const rows = products.filter(
+  const catalog = page === 0 ? products.filter((p) => p.active !== false) : products;
+  const brands = [...new Set(catalog.map((p) => p.name.trim().split(/\s+/)[0]))].sort();
+  const visibleFilter = brands.includes(filter) ? filter : "";
+  const rows = catalog.filter(
     (p) =>
-      (page !== 0 || p.active !== false || cart[p.id]) &&
-      p.name.startsWith(filter) &&
+      p.name.startsWith(visibleFilter) &&
       (p.name + " " + p.id + " " + p.pack)
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
@@ -436,13 +438,13 @@ function App() {
                     onChange={(e) => search(e.target.value)}
                   />
                 </div>
-                {["", "LUX", "Vaseline"].map((f) => (
+                {["", ...brands].map((f) => (
                   <button
                     key={f}
                     onClick={() => brandFilter(f)}
-                    className={filter === f ? "primary" : "outline"}
+                    className={visibleFilter === f ? "primary" : "outline"}
                   >
-                    {f || "ทั้งหมด 19"}
+                    {f || "ทั้งหมด " + fmt(catalog.length)}
                   </button>
                 ))}
               </div>
@@ -451,6 +453,19 @@ function App() {
               <button className="warn" onClick={refresh}>
                 {error} · โหลดใหม่
               </button>
+            )}
+            {page === 0 && !pending && selected.some((p) => p.active === false) && (
+              <div className="warn" role="alert">
+                มีสินค้าที่เลือกไว้ปิดรับจองแล้ว
+                <button
+                  className="outline"
+                  onClick={() => set(Object.fromEntries(
+                    Object.entries(cart).filter(([id]) => products.some((p) => p.id === id && p.active !== false)),
+                  ))}
+                >
+                  นำสินค้าที่ปิดรับจองออก
+                </button>
+              </div>
             )}
             {!rows.length ? (
               <center>
