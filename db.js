@@ -59,3 +59,9 @@ export async function cancelOrder(seq, password) {
   if (error) throw Error("cancel-failed");
   return data;
 }
+
+export async function setProductActive(id,enabled,password) {
+ const {data,error}=await db.rpc("pyp_set_active",{invite,product_id:id,enabled,admin_password:password}).abortSignal(AbortSignal.timeout(20000))
+ if(error)throw Error("connection")
+ return data
+}
