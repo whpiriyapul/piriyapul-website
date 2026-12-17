@@ -202,7 +202,7 @@ function App() {
       </main>
     );
   const { products, orders } = info;
-  const catalog = page === 0 ? products.filter((p) => p.active !== false) : products;
+  const catalog = products.filter((p) => p.active !== false);
   const brands = [...new Set(catalog.map((p) => p.name.trim().split(/\s+/)[0]))].sort();
   const visibleFilter = brands.includes(filter) ? filter : "";
   const rows = catalog.filter(
