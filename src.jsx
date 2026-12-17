@@ -638,7 +638,7 @@ function App() {
               ))}
             </ol>
             <label className="booking-note">
-              หมายเหตุทั้งใบจอง
+              หมายเหตุใบจอง
               <input
                 type="text"
                 maxLength={500}
@@ -837,7 +837,7 @@ function OrderList({ orders, products, refresh, error }) {
       <div className="detail-scroll" key={current.seq} tabIndex={0}>
         {current.note && (
           <div className="show-note">
-            <b>หมายเหตุทั้งใบจอง</b>
+            <b>หมายเหตุใบจอง</b>
             <br />
             {current.note}
           </div>
