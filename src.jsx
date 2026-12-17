@@ -503,7 +503,7 @@ function App() {
                             <span>
                               {p.name}
                               <small>
-                                {p.id} · <Clock3 size={13} /> ดูลำดับ
+                                {p.id} · {p.pack} · <Clock3 size={13} /> ดูลำดับ
                               </small>
                             </span>
                           </button>
@@ -1240,7 +1240,7 @@ function ProductManager({ products, refresh, token, expired, logout }) {
             <div>
               <strong>{p.name}</strong>
               <small>
-                {p.id} · คงเหลือ {fmt(p.stock - p.booked)} หีบ
+                {p.id} · {p.pack} · คงเหลือ {fmt(p.stock - p.booked)} หีบ
               </small>
             </div>
             <span
