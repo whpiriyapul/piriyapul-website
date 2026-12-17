@@ -313,38 +313,13 @@ function App() {
   async function excel() {
     try {
       const { default: write } = await import("write-excel-file/browser");
-      const data = [
-        [
-          "รหัสสินค้า",
-          "สินค้า",
-          "ขนาดบรรจุ",
-          "หมดอายุเร็วสุด",
-          "วันที่เหลือ",
-          "บาท/หีบ รวม VAT",
-          "สต็อก",
-          ...codes,
-          "จองรวม",
-          "คงเหลือ",
-          "มูลค่า (บาท)",
-        ],
-        ...body,
-        totals,
-      ];
-      await write(
-        data.map((r, i) =>
-          r.map((value) =>
-            i === 0 || i === data.length - 1
-              ? {
-                  value,
-                  fontWeight: "bold",
-                  backgroundColor: i ? "#DEF3E6" : "#075137",
-                  color: i ? "#084330" : "#FFFFFF",
-                }
-              : value,
-          ),
-        ),
-        { columns: data[0].map((_, i) => ({ width: i === 1 ? 32 : 18 })) },
-      ).toFile("PYP-" + today() + ".xlsx");
+      const { summarySheet, thumbnail } = await import("./summary-export");
+      const asOf = today();
+      const sheet = await summarySheet({
+        rows, body, totals, codes, code, asOf, date, age,
+        imageFor: (p) => thumbnail(images["./img/" + p.id + ".png"]),
+      });
+      await write([sheet]).toFile("PYP-" + asOf + ".xlsx");
     } catch (e) {
       err("ส่งออกไม่สำเร็จ กรุณาลองใหม่");
     }
