@@ -60,8 +60,21 @@ export async function cancelOrder(seq, password) {
   return data;
 }
 
-export async function setProductActive(id,enabled,password) {
- const {data,error}=await db.rpc("pyp_set_active",{invite,product_id:id,enabled,admin_password:password}).abortSignal(AbortSignal.timeout(20000))
- if(error)throw Error("connection")
- return data
+async function managerRpc(name, args) {
+  const { data, error } = await db
+    .rpc(name, args)
+    .abortSignal(AbortSignal.timeout(20000));
+  if (error) throw Error("connection");
+  return data;
 }
+export const managerLogin = (password) =>
+  managerRpc("pyp_manager_login", { invite, admin_password: password });
+export const managerLogout = (token) =>
+  managerRpc("pyp_manager_logout", { manager_token: token }).catch(() => {});
+export const setProductActive = (id, enabled, token) =>
+  managerRpc("pyp_manager_active", {
+    invite,
+    product_id: id,
+    enabled,
+    manager_token: token,
+  });

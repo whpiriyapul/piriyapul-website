@@ -25,7 +25,15 @@ import {
   LogOut,
   PackageOpen,
 } from "lucide-react";
-import { rpc, invite, watch, cancelOrder, setProductActive } from "./db";
+import {
+  rpc,
+  invite,
+  watch,
+  cancelOrder,
+  setProductActive,
+  managerLogin,
+  managerLogout,
+} from "./db";
 import "@fontsource/noto-sans-thai/400.css";
 import "@fontsource/noto-sans-thai/600.css";
 import "@fontsource/noto-sans-thai/700.css";
@@ -99,6 +107,22 @@ function App() {
   const [focused, focus] = state(null);
   const [orderNote, setOrderNote] = state("");
   const [itemNotes, setItemNotes] = state({});
+  const [manager, setManager] = state(null);
+  const [login, showLogin] = state(false);
+  function leaveManager() {
+    if (manager) managerLogout(manager.token);
+    setManager(null);
+    tab(0);
+    showLogin(false);
+  }
+  useEffect(() => {
+    if (!manager) return;
+    const timer = setTimeout(
+      leaveManager,
+      Math.max(0, Date.parse(manager.expires) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [manager]);
   const summary = page === 1;
   const key = "pyp:" + invite + ":" + code;
   const refresh = async () => {
@@ -179,7 +203,8 @@ function App() {
   const { products, orders } = info;
   const rows = products.filter(
     (p) =>
-      (page !== 0 || p.active !== false || cart[p.id]) && p.name.startsWith(filter) &&
+      (page !== 0 || p.active !== false || cart[p.id]) &&
+      p.name.startsWith(filter) &&
       (p.name + " " + p.id + " " + p.pack)
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
@@ -234,7 +259,9 @@ function App() {
       await refresh();
     } catch (e) {
       if (
-        ["stock", "invalid", "cancelled", "invalid_notes", "inactive"].includes(e.message)
+        ["stock", "invalid", "cancelled", "invalid_notes", "inactive"].includes(
+          e.message,
+        )
       ) {
         try {
           localStorage.removeItem(key);
@@ -245,7 +272,11 @@ function App() {
           err("กรุณาตรวจสอบความยาวของหมายเหตุ");
           return;
         }
-        if(e.message==="inactive"){go("");err("มีสินค้าปิดรับจอง กรุณาตรวจสอบตะกร้า");return}
+        if (e.message === "inactive") {
+          go("");
+          err("มีสินค้าปิดรับจอง กรุณาตรวจสอบตะกร้า");
+          return;
+        }
         go(e.message === "cancelled" ? "cancelled" : "stock");
       } else err("ยังตรวจสอบผลไม่ได้ กดยืนยันซ้ำด้วยเลขคำขอเดิมได้โดยไม่จองซ้ำ");
     } finally {
@@ -323,20 +354,30 @@ function App() {
         <div className="wrap">
           {brand}
           <nav>
-            {["จองสินค้า", "สรุปการจอง", "รายการจอง", "จัดการสินค้า"].map((name, i) => (
-              <button
-                key={name}
-                className={page === i ? "active" : ""}
-                onClick={() => {
-                  tab(i);
-                  search("");
-                  brandFilter("");
-                  window.scrollTo(0, 0);
-                }}
-              >
-                {name}
-              </button>
-            ))}
+            {["จองสินค้า", "สรุปการจอง", "รายการจอง", "จัดการสินค้า"].map(
+              (name, i) => (
+                <button
+                  key={name}
+                  className={page === i ? "active" : ""}
+                  onClick={() => {
+                    if (i === 3) {
+                      if (!manager) showLogin(true);
+                      return;
+                    }
+                    if (manager) {
+                      managerLogout(manager.token);
+                      setManager(null);
+                    }
+                    tab(i);
+                    search("");
+                    brandFilter("");
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  {name}
+                </button>
+              ),
+            )}
           </nav>
           <button className="user" onClick={() => go("user")}>
             <UserRound size={18} />
@@ -347,7 +388,13 @@ function App() {
       </header>
       <main className="wrap">
         {page === 3 ? (
-          <ProductManager products={products} refresh={refresh} />
+          <ProductManager
+            products={products}
+            refresh={refresh}
+            token={manager?.token}
+            expired={leaveManager}
+            logout={leaveManager}
+          />
         ) : page === 2 ? (
           <OrderList
             orders={orders}
@@ -551,7 +598,9 @@ function App() {
                         <input
                           aria-label={"จำนวน " + p.name}
                           inputMode="numeric"
-                          disabled={!!pending || p.active === false || (!left(p) && !n)}
+                          disabled={
+                            !!pending || p.active === false || (!left(p) && !n)
+                          }
                           value={n || ""}
                           placeholder="0"
                           onChange={(e) => {
@@ -561,16 +610,20 @@ function App() {
                         />
                         <button
                           aria-label={"เพิ่ม " + p.name}
-                          disabled={p.active === false || n >= left(p) || !!pending}
+                          disabled={
+                            p.active === false || n >= left(p) || !!pending
+                          }
                           onClick={() => update(p, n + 1)}
                         >
                           <Plus />
                         </button>
                       </div>
                       <div className={n > left(p) ? "line warn" : "line"}>
-                        {p.active === false ? "ปิดรับจองแล้ว กรุณาลดจำนวนเป็น 0" : n > left(p)
-                          ? "เกินสต็อก เหลือ " + fmt(left(p)) + " หีบ"
-                          : "รวม " + baht(n * p.price)}
+                        {p.active === false
+                          ? "ปิดรับจองแล้ว กรุณาลดจำนวนเป็น 0"
+                          : n > left(p)
+                            ? "เกินสต็อก เหลือ " + fmt(left(p)) + " หีบ"
+                            : "รวม " + baht(n * p.price)}
                       </div>
                     </article>
                   );
@@ -580,6 +633,17 @@ function App() {
           </>
         )}
       </main>
+      {login && (
+        <ManagerLogin
+          close={() => showLogin(false)}
+          success={(session) => {
+            setManager(session);
+            showLogin(false);
+            tab(3);
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
       {page === 0 && (
         <footer>
           <div className="wrap">
@@ -1075,32 +1139,127 @@ function CancelDialog({ order, amount, count, close, done }) {
   );
 }
 
-function ProductManager({products,refresh}) {
- const [target,choose]=state(null),[password,setPassword]=state(""),[busy,wait]=state(false),[message,notify]=state("")
- async function save(e){
-  e.preventDefault()
-  if(busy||!target||!password)return
-  wait(true)
-  try{
-   const result=await setProductActive(target.id,target.active===false,password)
-   if(result==="ok"){choose(null);setPassword("");notify("อัปเดตสถานะสินค้าแล้ว");await refresh()}
-   else notify(result==="locked"?"พักการจัดการชั่วคราว กรุณาลองใหม่ใน 5 นาที":"รหัสผู้ดูแลไม่ถูกต้อง")
-  }catch{notify("ตรวจสอบผลไม่ได้ กรุณาโหลดสถานะใหม่ก่อนลองอีกครั้ง")}
-  finally{wait(false)}
- }
- return <div className="manage-products">
- <h1>จัดการสถานะสินค้า</h1><small>เปิดหรือปิดรับจองรายสินค้า · ใช้รหัสผู้ดูแลเมื่อเปลี่ยนสถานะ</small>
- {message&&!target&&<p role="status">{message}</p>}
- <div className="receipts">{products.map(p=><div className="manage-row" key={p.id}>
- {picture(p)}<div><strong>{p.name}</strong><small>{p.id} · คงเหลือ {fmt(p.stock-p.booked)} หีบ</small></div>
- <span className={p.active===false?"inactive-badge":"approved"}>{p.active===false?"Inactive":"Active"}</span>
- <button className="outline" onClick={()=>{choose(p);setPassword("");notify("")}}>{p.active===false?"เปิดรับจอง":"ปิดรับจอง"}</button>
- </div>)}</div>
- {target&&<Modal title={(target.active===false?"เปิด":"ปิด")+"รับจองสินค้า"} close={()=>{if(!busy){choose(null);setPassword("");notify("")}}}>
- <p>{target.name}</p><p>ยอดจองเดิมและประวัติจะคงอยู่</p>
- <form className="cancel-form" onSubmit={save}><label>รหัสผู้ดูแล<input type="password" autoComplete="off" required value={password} onChange={e=>setPassword(e.target.value)} disabled={busy}/></label>
- {message&&<p role="alert">{message}</p>}
- <div className="row"><button type="button" disabled={busy} onClick={()=>{choose(null);setPassword("");notify("")}}>ย้อนกลับ</button><button className="primary" disabled={busy}>ยืนยันสถานะ</button></div>
- </form></Modal>}
- </div>
+function ManagerLogin({ close, success }) {
+  const [password, setPassword] = state(""),
+    [busy, wait] = state(false),
+    [message, notify] = state("");
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+  async function submit(e) {
+    e.preventDefault();
+    if (busy || !password) return;
+    wait(true);
+    notify("");
+    try {
+      const result = await managerLogin(password);
+      if (!alive.current) {
+        if (result?.token) managerLogout(result.token);
+        return;
+      }
+      if (result.status === "ok") success(result);
+      else
+        notify(
+          result.status === "locked" ? "พักการเข้าสู่ระบบ 5 นาที" : "รหัสผู้ดูแลไม่ถูกต้อง",
+        );
+    } catch {
+      if (alive.current) notify("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      if (alive.current) wait(false);
+    }
+  }
+  return (
+    <Modal title="เข้าสู่หน้าจัดการสินค้า" close={close}>
+      <form className="cancel-form" onSubmit={submit}>
+        <label>
+          รหัสผู้ดูแล
+          <input
+            type="password"
+            autoFocus
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            disabled={busy}
+          />
+        </label>
+        {message && <p role="alert">{message}</p>}
+        <div className="row">
+          <button type="button" onClick={close}>
+            ปิด
+          </button>
+          <button className="primary" disabled={busy}>
+            {busy ? "กำลังตรวจสอบ…" : "เข้าสู่ระบบ"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+function ProductManager({ products, refresh, token, expired, logout }) {
+  const [target, choose] = state(null),
+    [busy, wait] = state(false),
+    [message, notify] = state("");
+  async function toggle(p) {
+    if (busy) return;
+    wait(true);
+    notify("");
+    try {
+      const result = await setProductActive(p.id, p.active === false, token);
+      if (result === "expired") {
+        expired();
+        return;
+      }
+      if (result === "ok") {
+        await refresh();
+        notify("อัปเดตสถานะสินค้าแล้ว");
+      } else notify("เปลี่ยนสถานะไม่สำเร็จ");
+    } catch {
+      notify("ตรวจสอบผลไม่ได้ กรุณาโหลดสถานะใหม่");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="manage-products">
+      <div className="row">
+        <h1>จัดการสถานะสินค้า</h1>
+        <button onClick={logout}>ออกจากระบบ</button>
+      </div>
+      <small>เปิดหรือปิดรับจองรายสินค้า</small>
+      {message && <p role="status">{message}</p>}
+      <div className="receipts">
+        {products.map((p) => (
+          <div className="manage-row" key={p.id}>
+            {picture(p)}
+            <div>
+              <strong>{p.name}</strong>
+              <small>
+                {p.id} · คงเหลือ {fmt(p.stock - p.booked)} หีบ
+              </small>
+            </div>
+            <span
+              className={p.active === false ? "inactive-badge" : "approved"}
+            >
+              {p.active === false ? "Inactive" : "Active"}
+            </span>
+            <button
+              className="outline"
+              role="switch"
+              aria-checked={p.active !== false}
+              aria-label={"รับจอง " + p.name}
+              disabled={busy}
+              onClick={() => toggle(p)}
+            >
+              {p.active === false ? "เปิดรับจอง" : "ปิดรับจอง"}
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
