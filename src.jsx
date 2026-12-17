@@ -582,7 +582,7 @@ function App() {
                           {p.pack}　|　{p.id}
                         </small>
                         <strong className="price">
-                          {baht(p.price)} <small>/ หีบ</small>
+                          {baht(p.price)} <small>/ หีบ (รวม VAT)</small>
                         </strong>
                         <button className="lot" onClick={() => go(p)}>
                           <CalendarDays />
