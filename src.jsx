@@ -1,5 +1,6 @@
 import { ChevronRight, Trash2 } from "lucide-react";
 import logo from "./piriyapul.png";
+import { orderSheets } from "./order-export";
 const images = import.meta.glob("./img/*.png", {
   eager: true,
   query: "?url",
@@ -860,6 +861,15 @@ function OrderList({ orders, products, refresh, error }) {
       o.sales.includes(query.trim()) || orderId(o.seq).includes(query.trim()),
   );
   if (latest) rows.reverse();
+  async function exportOrders() {
+    try {
+      const { default: write } = await import("write-excel-file/browser");
+      await write(orderSheets(rows, products)).toFile("Piriyapul-Orders-" + today() + ".xlsx");
+      message("ส่งออก Excel แล้ว");
+    } catch {
+      message("ส่งออก Excel ไม่สำเร็จ กรุณาลองใหม่");
+    }
+  }
   const current = rows.find((o) => o.seq === id);
   const count = (o) => sum(Object.values(o.items), (n) => n);
   const [mobile, resize] = state(
@@ -989,6 +999,9 @@ function OrderList({ orders, products, refresh, error }) {
           <option value="desc">ล่าสุดก่อน</option>
           <option value="asc">เก่าสุดก่อน</option>
         </select>
+        <button className="outline" disabled={!rows.length} onClick={exportOrders}>
+          <Download /> ส่งออก Excel
+        </button>
       </div>
       {error && (
         <button className="warn" onClick={refresh}>
