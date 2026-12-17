@@ -1180,7 +1180,8 @@ function ManagerLogin({ close, success }) {
           <input
             type="password"
             autoFocus
-            autoComplete="current-password"
+            placeholder="กรอกรหัสผู้ดูแล"
+              autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
