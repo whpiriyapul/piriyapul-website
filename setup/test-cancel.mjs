@@ -75,4 +75,24 @@ assert.equal(
 console.log(
   "OK: authorization, lockout, archive, stock, idempotency, version, sequence",
 );
-await db.close();
+await db.exec(fs.readFileSync("setup/notes.sql","utf8").replaceAll("INVITE_HASH",createHash("sha256").update("test").digest("hex")))
+await db.exec("set role anon")
+const beforeNotes=await read()
+assert.equal(beforeNotes.orders[0].note,"")
+assert.deepEqual(beforeNotes.orders[0].line_notes,{})
+const uid=crypto.randomUUID()
+const withNotes=async(note,items)=> (await db.query("select public.pyp_book_notes('test','811',$1,$2,$3,$4) as seq",[uid,{A:1,B:1},note,items])).rows[0].seq
+await assert.rejects(withNotes("x".repeat(501),{}),/invalid_notes/)
+await assert.rejects(withNotes("",{C:"other"}),/invalid_notes/)
+await assert.rejects(withNotes("",{A:"x".repeat(201)}),/invalid_notes/)
+assert.deepEqual(await read(),beforeNotes)
+for(let i=0;i<2;i++)assert.equal(await withNotes("ส่งพร้อมกัน",{B:"แยกกล่อง"}),4)
+await assert.rejects(withNotes("ต่างกัน",{}),/conflict/)
+const last=(await read()).orders.at(-1)
+assert.equal(last.note,"ส่งพร้อมกัน")
+assert.deepEqual(last.line_notes,{B:"แยกกล่อง"})
+assert.equal(await book(),5)
+console.log("OK: notes, validation, duplicate, legacy clients")
+await db.close()
+
+

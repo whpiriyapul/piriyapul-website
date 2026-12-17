@@ -97,6 +97,8 @@ function App() {
     [sort, reverse] = state(false),
     [pending, hold] = state(null);
   const [focused, focus] = state(null);
+  const [orderNote, setOrderNote] = state("");
+  const [itemNotes, setItemNotes] = state({});
   const summary = page === 1;
   const key = "pyp:" + invite + ":" + code;
   const refresh = async () => {
@@ -127,6 +129,8 @@ function App() {
     if (saved) {
       hold(saved);
       set(saved.cart);
+      setOrderNote(saved.order_note || "");
+      setItemNotes(saved.item_notes || {});
       go("review");
     }
   }
@@ -205,6 +209,12 @@ function App() {
     setBusy(true);
     const order = pending || {
       request_id: crypto.randomUUID(),
+      order_note: orderNote.trim(),
+      item_notes: Object.fromEntries(
+        selected
+          .filter((p) => itemNotes[p.id]?.trim())
+          .map((p) => [p.id, itemNotes[p.id].trim()]),
+      ),
       cart: Object.fromEntries(selected.map((p) => [p.id, cart[p.id]])),
     };
     try {
@@ -218,15 +228,23 @@ function App() {
       } catch {}
       hold(null);
       set({});
+      setOrderNote("");
+      setItemNotes({});
       go("ok" + seq);
       await refresh();
     } catch (e) {
-      if (["stock", "invalid", "cancelled"].includes(e.message)) {
+      if (
+        ["stock", "invalid", "cancelled", "invalid_notes"].includes(e.message)
+      ) {
         try {
           localStorage.removeItem(key);
         } catch {}
         hold(null);
         await refresh();
+        if (e.message === "invalid_notes") {
+          err("กรุณาตรวจสอบความยาวของหมายเหตุ");
+          return;
+        }
         go(e.message === "cancelled" ? "cancelled" : "stock");
       } else err("ยังตรวจสอบผลไม่ได้ กดยืนยันซ้ำด้วยเลขคำขอเดิมได้โดยไม่จองซ้ำ");
     } finally {
@@ -587,25 +605,50 @@ function App() {
           title={"ตรวจสอบการจอง · " + code}
           close={close}
         >
-          <ol tabIndex={0} aria-label="รายการสินค้าที่จอง">
-            {selected.map((p, index) => (
-              <li key={p.id}>
-                <span className="item-number" aria-hidden="true">
-                  {index + 1}
-                </span>
-                <span>
-                  {p.name}
-                  <small>
-                    {fmt(cart[p.id])} หีบ × {baht(p.price)}
-                  </small>
-                  {cart[p.id] > left(p) && (
-                    <small className="warn">เหลือ {fmt(left(p))} หีบ</small>
-                  )}
-                </span>
-                <b>{baht(cart[p.id] * p.price)}</b>
-              </li>
-            ))}
-          </ol>
+          <div className="review-scroll">
+            <label className="booking-note">
+              หมายเหตุทั้งใบจอง <small>ไม่บังคับ · ผู้ที่ดูใบจองได้จะเห็นหมายเหตุด้วย</small>
+              <textarea
+                rows={2}
+                maxLength={500}
+                placeholder="เช่น จัดส่งพร้อมกันทุกสินค้า"
+                value={orderNote}
+                disabled={!!pending || busy}
+                onChange={(e) => setOrderNote(e.target.value)}
+              />
+            </label>
+            <ol aria-label="รายการสินค้าที่จอง">
+              {selected.map((p, index) => (
+                <li key={p.id}>
+                  <span className="item-number" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <span>
+                    {p.name}
+                    <small>
+                      {fmt(cart[p.id])} หีบ × {baht(p.price)}
+                    </small>
+                    {cart[p.id] > left(p) && (
+                      <small className="warn">เหลือ {fmt(left(p))} หีบ</small>
+                    )}
+                  </span>
+                  <b>{baht(cart[p.id] * p.price)}</b>
+                  <textarea
+                    className="line-note"
+                    rows={1}
+                    aria-label={"หมายเหตุ " + p.name}
+                    placeholder="หมายเหตุสินค้านี้ (ถ้ามี)"
+                    maxLength={200}
+                    disabled={!!pending || busy}
+                    value={itemNotes[p.id] || ""}
+                    onChange={(e) =>
+                      setItemNotes({ ...itemNotes, [p.id]: e.target.value })
+                    }
+                  />
+                </li>
+              ))}
+            </ol>
+          </div>
           <div className="review-total">
             <h3 className="row">
               รวม {fmt(count)} หีบ <b>{baht(amount)}</b>
@@ -753,14 +796,33 @@ function OrderList({ orders, products, refresh, error }) {
   const current = rows.find((o) => o.seq === id);
   const count = (o) => sum(Object.values(o.items), (n) => n);
   const [mobile, resize] = state(
-    () => matchMedia("(max-width: 1050px)").matches,
+    () => matchMedia("(max-width: 1050px), (max-height: 650px)").matches,
   );
   useEffect(() => {
-    const media = matchMedia("(max-width: 1050px)");
+    const media = matchMedia("(max-width: 1050px), (max-height: 650px)");
     const change = () => resize(media.matches);
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
+  const panel = useRef(null);
+  React.useLayoutEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const fit = () => {
+      const top = Math.max(90, el.getBoundingClientRect().top);
+      el.style.maxHeight = Math.max(0, window.innerHeight - top - 14) + "px";
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el.parentElement);
+    window.addEventListener("resize", fit);
+    window.addEventListener("scroll", fit, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("scroll", fit);
+    };
+  }, [current?.seq, mobile, error, note]);
   const close = () => select(null);
   const details = current && (
     <>
@@ -772,23 +834,38 @@ function OrderList({ orders, products, refresh, error }) {
         </span>
       </div>
       <small>{time(current.placed)} น. · เวลาไทย</small>
-      <ol tabIndex={0} aria-label="สินค้าในใบจอง">
-        {products
-          .filter((p) => current.items[p.id])
-          .map((p, i) => (
-            <li key={p.id}>
-              <span className="item-number">{i + 1}</span>
-              {picture(p)}
-              <div>
-                {p.name}
-                <small>
-                  {fmt(current.items[p.id])} หีบ × {baht(p.price)}
-                </small>
-              </div>
-              <b>{baht(current.items[p.id] * p.price)}</b>
-            </li>
-          ))}
-      </ol>
+      <div className="detail-scroll" key={current.seq} tabIndex={0}>
+        {current.note && (
+          <div className="show-note">
+            <b>หมายเหตุทั้งใบจอง</b>
+            <br />
+            {current.note}
+          </div>
+        )}
+        <ol aria-label="สินค้าในใบจอง">
+          {products
+            .filter((p) => current.items[p.id])
+            .map((p, i) => (
+              <li key={p.id}>
+                <span className="item-number">{i + 1}</span>
+                {picture(p)}
+                <div>
+                  {p.name}
+                  <small>
+                    {fmt(current.items[p.id])} หีบ × {baht(p.price)}
+                  </small>
+                </div>
+                <b>{baht(current.items[p.id] * p.price)}</b>
+                {current.line_notes?.[p.id] && (
+                  <div className="show-note">
+                    <b>หมายเหตุ </b>
+                    {current.line_notes[p.id]}
+                  </div>
+                )}
+              </li>
+            ))}
+        </ol>
+      </div>
       <div className="row order-value">
         <strong>รวม {fmt(count(current))} หีบ</strong>
         <b>
@@ -909,7 +986,7 @@ function OrderList({ orders, products, refresh, error }) {
               {details}
             </Modal>
           ) : (
-            <aside className="order-detail">
+            <aside ref={panel} className="order-detail">
               <div className="row">
                 <h2>ใบจอง {orderId(id)}</h2>
                 <button aria-label="ปิดรายละเอียด" onClick={close}>

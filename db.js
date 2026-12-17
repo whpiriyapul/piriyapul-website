@@ -16,11 +16,18 @@ export const invite =
     : location.hash.slice(1);
 export async function rpc(code, order) {
   const { data, error } = await db
-    .rpc(order ? "pyp_book" : "pyp_list", {
-      invite,
-      sales_code: code,
-      ...order,
-    })
+    .rpc(
+      order
+        ? order.order_note !== undefined
+          ? "pyp_book_notes"
+          : "pyp_book"
+        : "pyp_list",
+      {
+        invite,
+        sales_code: code,
+        ...order,
+      },
+    )
     .abortSignal(AbortSignal.timeout(16000));
   if (error) throw Error(error.message);
   if (!data) throw Error("link");
