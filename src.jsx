@@ -606,17 +606,6 @@ function App() {
           close={close}
         >
           <div className="review-scroll">
-            <label className="booking-note">
-              หมายเหตุทั้งใบจอง <small>ไม่บังคับ · ผู้ที่ดูใบจองได้จะเห็นหมายเหตุด้วย</small>
-              <textarea
-                rows={2}
-                maxLength={500}
-                placeholder="เช่น จัดส่งพร้อมกันทุกสินค้า"
-                value={orderNote}
-                disabled={!!pending || busy}
-                onChange={(e) => setOrderNote(e.target.value)}
-              />
-            </label>
             <ol aria-label="รายการสินค้าที่จอง">
               {selected.map((p, index) => (
                 <li key={p.id}>
@@ -633,9 +622,9 @@ function App() {
                     )}
                   </span>
                   <b>{baht(cart[p.id] * p.price)}</b>
-                  <textarea
+                  <input
+                    type="text"
                     className="line-note"
-                    rows={1}
                     aria-label={"หมายเหตุ " + p.name}
                     placeholder="หมายเหตุสินค้านี้ (ถ้ามี)"
                     maxLength={200}
@@ -648,6 +637,17 @@ function App() {
                 </li>
               ))}
             </ol>
+            <label className="booking-note">
+              หมายเหตุทั้งใบจอง
+              <input
+                type="text"
+                maxLength={500}
+                placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)"
+                value={orderNote}
+                disabled={!!pending || busy}
+                onChange={(e) => setOrderNote(e.target.value)}
+              />
+            </label>
           </div>
           <div className="review-total">
             <h3 className="row">
